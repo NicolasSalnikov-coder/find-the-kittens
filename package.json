@@ -1,0 +1,11 @@
+{
+  "name": "cat-and-kittens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Help an injured mother cat find her three lost kittens across the meadow, tunnel, and flooded bridge.",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "test": "node tests/collision.test.js"
+  }
+}
