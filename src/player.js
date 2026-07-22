@@ -9,10 +9,14 @@ export const BASE_SPEED = 220; // px/sec
 export const SPEED_PENALTY_PER_KITTEN = 30; // px/sec lost per carried kitten
 export const MIN_SPEED_FACTOR = 0.35; // never slower than this fraction of base speed
 export const PENALTY_HAZARD_SPEED_FACTOR = 0.5; // extra slow while standing in a penalty hazard (e.g. puddle)
-export const JUMP_DURATION = 0.5; // seconds a jump keeps jumpable-hazard immunity active
+export const JUMP_DURATION = 0.8; // seconds a jump keeps jumpable-hazard immunity active
 export const PICKUP_ANIM_DURATION = 0.4; // seconds the kneel-and-grab animation plays for
 export const WALK_STRIDE = 0.12; // walk-cycle radians advanced per pixel actually traveled
 export const WALK_BLEND_RATE = 8; // how fast the walk-pose blend ramps in/out (per second)
+export const SPRINT_SPEED_MULTIPLIER = 1.6; // speed multiplier while sprinting
+export const SPRINT_DURATION = 5; // seconds of full stamina drained by holding Shift continuously
+export const SPRINT_RECHARGE_DELAY = 2; // seconds after releasing/running out before it starts refilling
+export const SPRINT_RECHARGE_DURATION = 5; // seconds to refill from empty back to full
 
 /**
  * Pure function: effective movement speed given how many kittens are being
@@ -38,6 +42,9 @@ export function createPlayer(startX, startY) {
     pickupAnim: 0, // counts down from PICKUP_ANIM_DURATION after a pickup; drives the kneel pose
     walkCycle: 0, // radians; advances with distance traveled, drives the leg/arm swing
     walkAmount: 0, // 0..1 blend, ramps up while actually moving and back down when stopped/blocked
+    sprintMeter: 1, // 0..1 stamina; drains while sprinting, refills after the cooldown delay
+    sprintCooldown: 0, // seconds left before stamina starts refilling
+    isSprinting: false,
   };
 }
 
@@ -69,7 +76,24 @@ export function updatePlayer(player, input, dt, level, inPenaltyHazard) {
   else if (vy > 0) player.facing = 'down';
   else if (vy < 0) player.facing = 'up';
 
+  // Sprint (Shift): stamina drains over SPRINT_DURATION seconds of
+  // continuous hold; once released or fully drained, it waits
+  // SPRINT_RECHARGE_DELAY seconds before refilling over
+  // SPRINT_RECHARGE_DURATION seconds. Held-but-empty doesn't sprint (no
+  // speed boost) but also doesn't block the recharge from starting.
+  const isSprinting = input.isDown('shift') && player.sprintMeter > 0;
+  if (isSprinting) {
+    player.sprintMeter = Math.max(0, player.sprintMeter - dt / SPRINT_DURATION);
+    player.sprintCooldown = SPRINT_RECHARGE_DELAY;
+  } else if (player.sprintCooldown > 0) {
+    player.sprintCooldown = Math.max(0, player.sprintCooldown - dt);
+  } else if (player.sprintMeter < 1) {
+    player.sprintMeter = Math.min(1, player.sprintMeter + dt / SPRINT_RECHARGE_DURATION);
+  }
+  player.isSprinting = isSprinting;
+
   let speed = computeCarrySpeed(BASE_SPEED, player.carrying.length);
+  if (isSprinting) speed *= SPRINT_SPEED_MULTIPLIER;
   if (inPenaltyHazard) speed *= PENALTY_HAZARD_SPEED_FACTOR;
 
   const dx = vx * speed * dt;

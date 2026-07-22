@@ -9,6 +9,7 @@
       padding: 0;
       background: #111;
       height: 100%;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -16,7 +17,19 @@
     }
     #screen {
       position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 0; /* avoid a few px of inline-canvas baseline gap under #screen */
       box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
+    }
+    /* In true OS fullscreen the browser stretches #screen to fill the
+       whole screen; center the (still letterboxed) canvas inside it. */
+    #screen:fullscreen,
+    #screen:-webkit-full-screen {
+      width: 100vw;
+      height: 100vh;
+      background: #000;
     }
     #game {
       display: block;
@@ -30,19 +43,63 @@
       pointer-events: none;
       background: rgba(0, 0, 0, 0.55);
       color: #fff;
-      padding: 8px 12px;
+      padding: 18px 20px 14px;
       box-sizing: border-box;
       font-family: system-ui, sans-serif;
       text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
     }
     #hud-row {
       display: flex;
+      align-items: center;
       gap: 24px;
       font-size: 16px;
       font-weight: bold;
+      line-height: 1.4;
+    }
+    #hud-sprint {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #hud-sprint-meter {
+      display: inline-block;
+      width: 70px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    #hud-sprint-fill {
+      display: block;
+      height: 100%;
+      width: 100%;
+      background: #f4b942;
+      transition: width 0.08s linear, background-color 0.2s linear;
+    }
+    #hud-sprint-fill.depleted {
+      background: #8a3a3a;
+    }
+    .hud-icon-btn {
+      pointer-events: auto;
+      font: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 4px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    .hud-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+    #music-btn {
+      margin-left: auto;
     }
     #hud-controls {
-      margin-top: 4px;
+      margin-top: 8px;
       font-size: 12px;
       color: #cfcfcf;
     }
@@ -68,6 +125,90 @@
     }
     #overlay-subtitle {
       font-size: 16px;
+      margin-bottom: 4px;
+    }
+    #overlay-controls {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 7px 16px;
+      font-size: 13px;
+      text-align: left;
+      margin-bottom: 6px;
+    }
+    #overlay-controls kbd {
+      font: inherit;
+      font-weight: bold;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 4px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+    #splash {
+      position: absolute;
+      inset: 0;
+      z-index: 1; /* stay above the HUD/overlay while visible */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 48px 32px;
+      box-sizing: border-box;
+      background: rgba(10, 10, 12, 0.88);
+      color: #fff;
+      text-align: center;
+      font-family: system-ui, sans-serif;
+    }
+    #splash.hidden {
+      display: none;
+    }
+    #splash-title {
+      margin: 0;
+      padding-top: 8px;
+      font-size: clamp(28px, 6vw, 46px);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      line-height: 1.3;
+    }
+    #splash-blurb {
+      margin: 0;
+      max-width: 480px;
+      font-size: 15px;
+      line-height: 1.6;
+      color: #d8d8d8;
+    }
+    #splash-controls {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 10px 18px;
+      font-size: 14px;
+      text-align: left;
+      padding: 4px 0;
+    }
+    #splash-controls kbd {
+      font: inherit;
+      font-weight: bold;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 4px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+    .primary-btn {
+      margin-top: 4px;
+      font: inherit;
+      font-size: 19px;
+      font-weight: bold;
+      color: #1a1a1a;
+      background: #f4b942;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 36px;
+      cursor: pointer;
+    }
+    .primary-btn:hover {
+      background: #ffc75c;
     }
   </style>
 </head>
@@ -79,12 +220,41 @@
         <span id="hud-zone">Zone:</span>
         <span id="hud-kittens">Kittens:</span>
         <span id="hud-carrying">Carrying:</span>
+        <span id="hud-sprint">
+          Sprint
+          <span id="hud-sprint-meter"><span id="hud-sprint-fill"></span></span>
+        </span>
+        <button id="music-btn" class="hud-icon-btn" type="button">Mute Music</button>
+        <button id="fullscreen-btn" class="hud-icon-btn" type="button">Fullscreen</button>
       </div>
-      <div id="hud-controls">WASD/Arrows move &middot; E pick up/deliver &middot; Space jump</div>
+      <div id="hud-controls">WASD/Arrows move &middot; E pick up/deliver &middot; Space jump &middot; Shift sprint</div>
     </div>
     <div id="overlay" class="hidden">
       <div id="overlay-title"></div>
       <div id="overlay-subtitle"></div>
+      <div id="overlay-controls">
+        <kbd>WASD / Arrows</kbd><span>Move</span>
+        <kbd>E</kbd><span>Pick up a kitten / deliver at the den</span>
+        <kbd>Space</kbd><span>Jump over hazards</span>
+        <kbd>Shift</kbd><span>Sprint (5s, recharges after 2s)</span>
+      </div>
+      <button id="restart-btn" class="primary-btn" type="button">Restart</button>
+    </div>
+    <div id="splash">
+      <h1 id="splash-title">Find the Kitties</h1>
+      <p id="splash-blurb">
+        The mother cat is injured, and her three kittens went looking for
+        food and got lost. Track them down across the meadow, the tunnel,
+        and the flooded bridge, then carry them home to her.
+      </p>
+      <div id="splash-controls">
+        <kbd>WASD / Arrows</kbd><span>Move</span>
+        <kbd>E</kbd><span>Pick up a kitten / deliver at the den</span>
+        <kbd>Space</kbd><span>Jump over hazards</span>
+        <kbd>Shift</kbd><span>Sprint (5s, recharges after 2s)</span>
+        <kbd>R</kbd><span>Restart after you win or die</span>
+      </div>
+      <button id="start-btn" class="primary-btn" type="button">Start</button>
     </div>
   </div>
   <script type="module" src="src/main.js"></script>

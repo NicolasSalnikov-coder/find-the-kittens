@@ -20,7 +20,7 @@ export const ZONES = [
   { name: 'Meadow', start: 0, end: MEADOW_END, bg: '#5b8f3a' },
   { name: 'Tunnel', start: MEADOW_END, end: TUNNEL_END, bg: '#1c1c22' },
   { name: 'Flooded Bridge', start: TUNNEL_END, end: BRIDGE_END, bg: '#2b4d6b' },
-  { name: 'Home Den', start: BRIDGE_END, end: WORLD_WIDTH, bg: '#7a5230' },
+  { name: 'Home Den', start: BRIDGE_END, end: WORLD_WIDTH, bg: '#3d4550' },
 ];
 
 export function zoneAt(x) {

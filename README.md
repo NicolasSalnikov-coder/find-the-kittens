@@ -22,6 +22,20 @@ If you'd rather not use npm at all, `node server.js` does the same thing.
 Any other static file server (e.g. `npx serve .`, `python -m http.server`)
 also works, since the whole game is plain static files.
 
+The canvas automatically scales to fill the browser window (letterboxed to
+keep its aspect ratio, so nothing is ever cropped or stretched), and the
+**Fullscreen** button in the top-right of the HUD toggles true OS-level
+fullscreen.
+
+The soundtrack (procedurally generated with the Web Audio API — no audio
+files) starts when you click **Start** and crossfades between three themes
+based on where you are: a happy, wandering theme (bright major-key drone +
+sparse melody) in the Meadow and, since it's a hopeful "made it home"
+moment, the Home Den too; a wandering, *mysterious* theme (the same idea,
+but a darker, harmonically-unresolved drone in a minor key) in the Tunnel;
+and a fast-paced, bright-but-dissonant "happy/scary" theme in the Flooded
+Bridge. Turn it off with the **Mute Music** button in the HUD.
+
 ## Controls
 
 | Key | Action |
@@ -29,6 +43,7 @@ also works, since the whole game is plain static files.
 | `W` / `A` / `S` / `D` or Arrow keys | Move |
 | `E` | Pick up a kitten you're standing next to; deliver all carried kittens when standing at the mother's den |
 | `Space` | Jump — briefly lets you leap over the dogs, rats, and lunging alligators |
+| `Shift` | Sprint — up to 5 seconds of extra speed; empties on continuous use, then waits 2 seconds before refilling (see the meter in the HUD) |
 | `R` | Restart (shown after you die or win) |
 
 ## How to play
@@ -62,7 +77,9 @@ the same place twice.
 3. **Flooded Bridge** — a walkway with room to maneuver, lethal water on
    both sides, and two lunging alligators patrolling it from opposite ends
    (lethal, but jumpable with `Space`). Third kitten is here.
-4. **Home Den** — reach it carrying all three kittens and press `E` to win.
+4. **Home Den** — a city alley (lit skyline, streetlamps, trash cans) where
+   the mother cat shelters in an open cardboard box. Reach it carrying all
+   three kittens and press `E` to win.
 
 ## Project structure
 
@@ -78,8 +95,10 @@ src/
   level.js                  world/zone/obstacle/hazard/kitten/den data, hazard patrol updates, level reset
   kittens.js                 pickup/deliver logic, scent-trail + meow-cue helpers
   game.js                     state machine (playing/dead/win), per-frame update, reset
-  render.js                    all canvas drawing (backgrounds, obstacles, hazards, cats, HUD, overlays)
-  main.js                       canvas bootstrap + requestAnimationFrame loop
+  render.js                    all canvas drawing (backgrounds, obstacles, hazards, cats, den)
+  hud.js                        DOM HUD + win/death overlay text, updated from game state each frame
+  music.js                        procedural ambient soundtrack via the Web Audio API — no audio files
+  main.js                          canvas bootstrap, resize/fullscreen handling, splash gate, requestAnimationFrame loop
 tests/
   collision.test.js            plain Node `assert` tests for collision + speed-penalty logic
 ```

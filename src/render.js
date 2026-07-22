@@ -85,19 +85,6 @@ function buildDecorations() {
   const bridgeStart = ZONES[2].start + 50;
   const bridgeEnd = ZONES[2].end - 50;
 
-  const grass = [];
-  for (let i = 0; i < 100; i++) {
-    const gx = 80 + i * 40 + pseudoRandom01(i) * 20;
-    if (gx > meadowEnd) break;
-    grass.push({ x: gx, y: 40 + pseudoRandom01(i * 2.7) * 440, scale: 0.7 + pseudoRandom01(i * 5.1) * 0.6 });
-  }
-  const hills = [];
-  for (let i = 0; i < 14; i++) {
-    hills.push({
-      x: -400 + i * 320 + pseudoRandom01(i * 6.6) * 100,
-      r: 160 + pseudoRandom01(i * 8.8) * 90,
-    });
-  }
   const pebbles = [];
   for (let i = 0; i < 60; i++) {
     const px = tunnelStart + i * 60 + pseudoRandom01(i * 3.3) * 30;
@@ -110,20 +97,64 @@ function buildDecorations() {
     if (rx > bridgeEnd) break;
     reeds.push({ x: rx, top: pseudoRandom01(i * 9.1) > 0.5 });
   }
-  return { grass, hills, pebbles, reeds };
+  const boulders = [];
+  for (let i = 0; i < 12; i++) {
+    const bx = 300 + i * 220 + pseudoRandom01(i * 5.5) * 120;
+    if (bx > meadowEnd) break;
+    boulders.push({ x: bx, y: 430 + pseudoRandom01(i * 2.2) * 50, r: 14 + pseudoRandom01(i * 7.3) * 10, seed: i });
+  }
+  const flowers = [];
+  for (let i = 0; i < 90; i++) {
+    const fx = 60 + i * 32 + pseudoRandom01(i * 1.7) * 22;
+    if (fx > meadowEnd) break;
+    const hues = ['#e8607a', '#f4b942', '#c76bd6', '#f4ede1'];
+    flowers.push({ x: fx, y: 60 + pseudoRandom01(i * 3.9) * 400, size: 3 + pseudoRandom01(i * 6.1) * 2, hue: hues[i % hues.length] });
+  }
+  const stalactites = [];
+  for (let i = 0; i < 46; i++) {
+    const sx_ = tunnelStart + i * 70 + pseudoRandom01(i * 2.9) * 30;
+    if (sx_ > tunnelEnd) break;
+    stalactites.push({ x: sx_, hanging: pseudoRandom01(i * 5.3) > 0.5, len: 18 + pseudoRandom01(i * 8.1) * 22 });
+  }
+  const crystals = [];
+  for (let i = 0; i < 18; i++) {
+    const cx_ = tunnelStart + i * 170 + pseudoRandom01(i * 4.7) * 60;
+    if (cx_ > tunnelEnd) break;
+    crystals.push({ x: cx_, top: pseudoRandom01(i * 6.9) > 0.5 });
+  }
+  const lilypads = [];
+  for (let i = 0; i < 34; i++) {
+    const lx = bridgeStart + i * 80 + pseudoRandom01(i * 5.1) * 40;
+    if (lx > bridgeEnd) break;
+    lilypads.push({ x: lx, top: pseudoRandom01(i * 3.4) > 0.5, r: 8 + pseudoRandom01(i * 9.2) * 5 });
+  }
+  const planks = [];
+  for (let i = 0; ; i++) {
+    const px = bridgeStart + i * 90;
+    if (px > bridgeEnd) break;
+    planks.push({ x: px });
+  }
+
+  // City skyline for the Home Den zone (the last section) — buildings
+  // start appearing a bit before the zone itself so the skyline grows as
+  // the player approaches.
+  const denStart = ZONES[3].start;
+  const denEnd = ZONES[3].end;
+  const buildings = [];
+  for (let i = 0; i < 24; i++) {
+    const bx = denStart - 500 + i * 90 + pseudoRandom01(i * 7.1) * 40;
+    if (bx > denEnd + 150) break;
+    buildings.push({
+      x: bx,
+      w: 50 + pseudoRandom01(i * 3.7) * 40,
+      h: 140 + pseudoRandom01(i * 5.9) * 220,
+      seed: i,
+    });
+  }
+
+  return { pebbles, reeds, boulders, flowers, stalactites, crystals, lilypads, planks, buildings };
 }
 const DECOR = buildDecorations();
-
-function drawGrassTuft(ctx, x, y, scale) {
-  ctx.strokeStyle = 'rgba(20,70,20,0.8)';
-  ctx.lineWidth = 2;
-  for (const dx of [-4, 0, 4]) {
-    ctx.beginPath();
-    ctx.moveTo(x + dx * scale, y);
-    ctx.quadraticCurveTo(x + dx * scale * 1.5, y - 10 * scale, x + dx * scale * 0.5, y - 16 * scale);
-    ctx.stroke();
-  }
-}
 
 function drawPebble(ctx, x, y, r) {
   ctx.fillStyle = litRadial(ctx, x, y, r, '#4a4a54', 0.35, -0.3);
@@ -143,36 +174,253 @@ function drawReed(ctx, x, top) {
   ctx.stroke();
 }
 
-// Distant, slow-parallax rolling hills for the meadow — gives the
-// background actual depth instead of a flat color band.
-function drawHills(ctx, camera) {
-  const parallax = 0.35;
-  const horizonY = 470;
-  for (const hill of DECOR.hills) {
-    const screenX = hill.x - camera.x * parallax;
-    if (screenX + hill.r < 0 || screenX - hill.r > camera.width) continue;
-    ctx.fillStyle = litRadial(ctx, screenX, horizonY, hill.r, '#4a8a35', 0.18, -0.14);
+/** Irregular multi-point polygon (not a plain circle), so meadow boulders
+ * read as jagged rock rather than a smooth pebble. */
+function drawBoulder(ctx, x, y, r, seed) {
+  const points = 8;
+  ctx.beginPath();
+  for (let i = 0; i <= points; i++) {
+    const a = (i / points) * Math.PI * 2;
+    const rr = r * (0.7 + pseudoRandom01(seed * 11 + i * 3.1) * 0.4);
+    const px = x + Math.cos(a) * rr;
+    const py = y + Math.sin(a) * rr * 0.65;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = litRadial(ctx, x, y, r, '#6b6b62', 0.28, -0.26);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+/** Five-petal flower: each petal a rotated ellipse around a center disc. */
+function drawFlower(ctx, x, y, size, hue) {
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const px = x + Math.cos(a) * size;
+    const py = y + Math.sin(a) * size;
+    ctx.fillStyle = hue;
     ctx.beginPath();
-    ctx.ellipse(screenX, horizonY, hill.r, hill.r * 0.55, 0, Math.PI, 0);
+    ctx.ellipse(px, py, size * 0.75, size * 0.42, a, 0, Math.PI * 2);
     ctx.fill();
+  }
+  ctx.fillStyle = '#f4d35e';
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Tapered, gently-curved rock spike hanging from the tunnel ceiling
+ * (y150, matching the tunnel-wall solids in level.js) or rising from the
+ * floor (y390) — a curved silhouette rather than a plain triangle. */
+function drawStalactite(ctx, x, hanging, len) {
+  const baseY = hanging ? 150 : 390;
+  const dir = hanging ? 1 : -1;
+  const tipY = baseY + dir * len;
+  const w = len * 0.32;
+  ctx.beginPath();
+  ctx.moveTo(x - w, baseY);
+  ctx.quadraticCurveTo(x - w * 0.3, baseY + dir * len * 0.6, x, tipY);
+  ctx.quadraticCurveTo(x + w * 0.3, baseY + dir * len * 0.6, x + w, baseY);
+  ctx.closePath();
+  ctx.fillStyle = litLinear(ctx, x - w, 0, x + w, 0, '#3a3a44', 0.22, -0.2);
+  ctx.fill();
+}
+
+/** A cluster of three faceted, diamond-shaped crystals of varying height
+ * embedded in the tunnel wall, with a soft glow. */
+function drawCrystalCluster(ctx, x, top) {
+  const baseY = top ? 150 : 390;
+  const dir = top ? 1 : -1;
+  for (const g of [
+    { dx: -8, h: 16, w: 6 },
+    { dx: 0, h: 24, w: 8 },
+    { dx: 9, h: 14, w: 5 },
+  ]) {
+    const gx = x + g.dx;
+    const tipY = baseY + dir * g.h;
+    const midY = baseY + dir * g.h * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(gx, baseY);
+    ctx.lineTo(gx - g.w, midY);
+    ctx.lineTo(gx, tipY);
+    ctx.lineTo(gx + g.w, midY);
+    ctx.closePath();
+    ctx.fillStyle = litLinear(ctx, gx - g.w, 0, gx + g.w, 0, '#7fd6e8', 0.35, -0.15);
+    ctx.globalAlpha = 0.85;
+    ctx.fill();
+    ctx.globalAlpha = 1;
   }
 }
 
+/** Lily pad: a circle with a wedge notch cut out, not a plain disc. */
+function drawLilyPad(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y, r, 0.4, Math.PI * 2 - 0.4);
+  ctx.closePath();
+  ctx.fillStyle = litRadial(ctx, x, y, r, '#3f7a34', 0.3, -0.2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(20,50,15,0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+/** A single wooden plank spanning the bridge walkway, with two curved
+ * wood-grain lines instead of a flat rectangle. */
+function drawPlank(ctx, x) {
+  const top = 170;
+  const bottom = 370;
+  ctx.fillStyle = litLinear(ctx, x - 30, 0, x + 30, 0, '#8a6a42', 0.14, -0.12);
+  ctx.fillRect(x - 30, top, 60, bottom - top);
+  ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x - 30, top);
+  ctx.lineTo(x + 30, top);
+  ctx.moveTo(x - 30, bottom);
+  ctx.lineTo(x + 30, bottom);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+  for (const gx of [x - 12, x + 10]) {
+    ctx.beginPath();
+    ctx.moveTo(gx, top + 8);
+    ctx.quadraticCurveTo(gx + 6, (top + bottom) / 2, gx - 4, bottom - 8);
+    ctx.stroke();
+  }
+}
+
+// Distant city skyline backing the Home Den zone (the last section), with
+// a handful of randomly-lit windows per building. Slow-parallax so it
+// reads as background depth rather than scrolling 1:1 with the world.
+function drawBuildings(ctx, camera) {
+  const parallax = 0.4;
+  const groundY = 540; // matches WORLD_HEIGHT in level.js — buildings sit on the world floor
+  for (const b of DECOR.buildings) {
+    const screenX = b.x - camera.x * parallax;
+    if (screenX + b.w < 0 || screenX > camera.width) continue;
+    const topY = groundY - b.h;
+    ctx.fillStyle = litLinear(ctx, screenX, 0, screenX + b.w, 0, '#262a34', 0.12, -0.14);
+    ctx.fillRect(screenX, topY, b.w, b.h);
+    ctx.fillStyle = 'rgba(244, 201, 90, 0.55)';
+    const cols = Math.max(1, Math.floor(b.w / 14));
+    const rows = Math.max(1, Math.floor(b.h / 22));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (pseudoRandom01(b.seed * 13.7 + r * 5.3 + c * 3.1) > 0.62) {
+          ctx.fillRect(screenX + 5 + c * 14, topY + 8 + r * 22, 6, 8);
+        }
+      }
+    }
+  }
+}
+
+// A ground-level streetlamp with a warm glow, for the Home Den alley.
+function drawStreetlamp(ctx, camera, worldX) {
+  const x = sx(camera, worldX);
+  if (x < -30 || x > camera.width + 30) return;
+  const baseY = 508;
+  drawGroundShadow(ctx, x, baseY + 4, 14, 5);
+  ctx.fillStyle = litLinear(ctx, x - 3, 0, x + 3, 0, '#2a2a30', 0.2, -0.18);
+  ctx.fillRect(x - 3, baseY - 130, 6, 130);
+  ctx.fillStyle = '#2a2a30';
+  ctx.beginPath();
+  ctx.moveTo(x - 14, baseY - 130);
+  ctx.lineTo(x + 14, baseY - 130);
+  ctx.lineTo(x + 8, baseY - 150);
+  ctx.lineTo(x - 8, baseY - 150);
+  ctx.closePath();
+  ctx.fill();
+  const glow = ctx.createRadialGradient(x, baseY - 130, 2, x, baseY - 130, 42);
+  glow.addColorStop(0, 'rgba(255, 220, 140, 0.5)');
+  glow.addColorStop(1, 'rgba(255, 220, 140, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, baseY - 125, 42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffe6a8';
+  ctx.beginPath();
+  ctx.ellipse(x, baseY - 138, 7, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// A slightly-askew alley trash can.
+function drawTrashCan(ctx, camera, worldX) {
+  const x = sx(camera, worldX);
+  if (x < -20 || x > camera.width + 20) return;
+  const baseY = 508;
+  drawGroundShadow(ctx, x, baseY + 4, 14, 5);
+  ctx.fillStyle = litLinear(ctx, x - 12, 0, x + 12, 0, '#4a4f56', 0.2, -0.18);
+  ctx.beginPath();
+  ctx.moveTo(x - 10, baseY - 30);
+  ctx.lineTo(x + 10, baseY - 30);
+  ctx.lineTo(x + 12, baseY);
+  ctx.lineTo(x - 12, baseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = litLinear(ctx, x - 12, 0, x + 12, 0, '#5a5f66', 0.22, -0.16);
+  ctx.beginPath();
+  ctx.ellipse(x, baseY - 31, 11, 4, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// A handful of fixed alley props (not part of the random DECOR field,
+// since there are only a couple of each) placed around the Home Den zone.
+function drawHomeDenCityProps(ctx, camera) {
+  drawStreetlamp(ctx, camera, ZONES[3].start + 50);
+  drawStreetlamp(ctx, camera, ZONES[3].end - 50);
+  drawTrashCan(ctx, camera, ZONES[3].start + 100);
+  drawTrashCan(ctx, camera, ZONES[3].end - 100);
+}
+
 function drawDecorations(ctx, camera) {
-  for (const g of DECOR.grass) {
-    const x = sx(camera, g.x);
-    if (x < -20 || x > camera.width + 20) continue;
-    drawGrassTuft(ctx, x, g.y, g.scale);
+  for (const pl of DECOR.planks) {
+    const x = sx(camera, pl.x);
+    if (x < -40 || x > camera.width + 40) continue;
+    drawPlank(ctx, x);
+  }
+  for (const b of DECOR.boulders) {
+    const x = sx(camera, b.x);
+    if (x < -30 || x > camera.width + 30) continue;
+    drawBoulder(ctx, x, b.y, b.r, b.seed);
+  }
+  for (const f of DECOR.flowers) {
+    const x = sx(camera, f.x);
+    if (x < -10 || x > camera.width + 10) continue;
+    drawFlower(ctx, x, f.y, f.size, f.hue);
   }
   for (const p of DECOR.pebbles) {
     const x = sx(camera, p.x);
     if (x < -20 || x > camera.width + 20) continue;
     drawPebble(ctx, x, p.y, p.r);
   }
+  for (const s of DECOR.stalactites) {
+    const x = sx(camera, s.x);
+    if (x < -40 || x > camera.width + 40) continue;
+    drawStalactite(ctx, x, s.hanging, s.len);
+  }
+  for (const c of DECOR.crystals) {
+    const x = sx(camera, c.x);
+    if (x < -20 || x > camera.width + 20) continue;
+    drawCrystalCluster(ctx, x, c.top);
+  }
   for (const r of DECOR.reeds) {
     const x = sx(camera, r.x);
     if (x < -20 || x > camera.width + 20) continue;
     drawReed(ctx, x, r.top);
+  }
+}
+
+// Lily pads sit inside the water band, so they're drawn in their own pass
+// *after* the water hazard is painted (see draw()) — otherwise the opaque
+// water fill would paint straight over them.
+function drawLilyPads(ctx, camera) {
+  for (const l of DECOR.lilypads) {
+    const x = sx(camera, l.x);
+    if (x < -20 || x > camera.width + 20) continue;
+    drawLilyPad(ctx, x, l.top ? 155 : 385, l.r);
   }
 }
 
@@ -564,6 +812,15 @@ function drawCat(ctx, x, y, width, height, color, facing, opts = {}) {
   ctx.quadraticCurveTo(-bodyRX * 1.8, h * 0.05, -bodyRX * 1.65, -h * 0.35);
   ctx.quadraticCurveTo(-bodyRX * 1.5, -h * 0.55, -bodyRX * 1.05, -h * 0.5);
   ctx.stroke();
+  // a couple of stripe rings along the tail, roughly following its curve
+  ctx.fillStyle = shade(dark, -0.15);
+  for (const t of [0.35, 0.68]) {
+    const tx = -bodyRX * (0.95 + t * 0.72);
+    const ty = h * 0.03 - t * h * 0.42;
+    ctx.beginPath();
+    ctx.ellipse(tx, ty, w * 0.05, h * 0.035, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // back legs
   ctx.fillStyle = dark;
@@ -595,6 +852,13 @@ function drawCat(ctx, x, y, width, height, color, facing, opts = {}) {
   ctx.beginPath();
   ctx.ellipse(w * 0.26, h * 0.46, w * 0.075, h * 0.06, 0, 0, Math.PI * 2);
   ctx.fill();
+  // toe details on the front paw
+  ctx.fillStyle = dark;
+  for (const toeDx of [-0.035, 0, 0.035]) {
+    ctx.beginPath();
+    ctx.ellipse(w * (0.26 + toeDx), h * 0.5, w * 0.018, h * 0.02, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // head: lit-gradient fill
   ctx.fillStyle = litRadial(ctx, headX, headY, headR, color);
@@ -706,8 +970,8 @@ function drawHuman(ctx, x, y, width, height, opts = {}) {
 
   // jump hop: the whole body rises off the ground (drawn after the shadow,
   // which stays ground-anchored and shrinks/fades with height for depth)
-  const jumpLift = jumpArc * h * 0.4;
-  drawGroundShadow(ctx, 0, h * 0.52, w * 0.32 * (1 - jumpArc * 0.3), h * 0.08 * (1 - jumpArc * 0.3), 1 - jumpArc * 0.45);
+  const jumpLift = jumpArc * h * 0.65;
+  drawGroundShadow(ctx, 0, h * 0.52, w * 0.32 * (1 - jumpArc * 0.4), h * 0.08 * (1 - jumpArc * 0.4), 1 - jumpArc * 0.55);
   ctx.translate(0, -jumpLift);
 
   // walk cycle: fades out fast as kneel or a jump kick in, so the walking
@@ -777,6 +1041,18 @@ function drawHuman(ctx, x, y, width, height, opts = {}) {
   ctx.closePath();
   ctx.fill();
 
+  // fabric fold creases for a bit of cloth texture, not a flat panel
+  ctx.strokeStyle = shade(shirtBase, -0.12);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.1, -h * 0.1);
+  ctx.quadraticCurveTo(-w * 0.05, h * 0.0, -w * 0.08, h * 0.13);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(w * 0.08, -h * 0.08);
+  ctx.quadraticCurveTo(w * 0.12, h * 0.02, w * 0.09, h * 0.14);
+  ctx.stroke();
+
   // belt
   ctx.fillStyle = '#2a2018';
   ctx.fillRect(-w * 0.24, h * 0.1, w * 0.48, h * 0.035);
@@ -818,6 +1094,14 @@ function drawHuman(ctx, x, y, width, height, opts = {}) {
   ctx.moveTo(-headR * 0.1, headY - headR * 0.9);
   ctx.lineTo(headR * 0.05, headY - headR * 0.55);
   ctx.stroke();
+  // a single curved lock framing the front of the face
+  ctx.fillStyle = shade(hair, -0.05);
+  ctx.beginPath();
+  ctx.moveTo(headR * 0.55, headY - headR * 0.75);
+  ctx.quadraticCurveTo(headR * 0.75, headY - headR * 0.3, headR * 0.6, headY + headR * 0.05);
+  ctx.quadraticCurveTo(headR * 0.68, headY - headR * 0.25, headR * 0.5, headY - headR * 0.7);
+  ctx.closePath();
+  ctx.fill();
 
   // face: eye, brow, nose hint, mouth
   ctx.fillStyle = '#222';
@@ -864,6 +1148,14 @@ function drawHuman(ctx, x, y, width, height, opts = {}) {
   ctx.beginPath();
   ctx.arc(handX, handY, w * 0.06, 0, Math.PI * 2);
   ctx.fill();
+  // fingers, fanned out from the hand instead of a plain circle
+  for (const fa of [-0.5, 0, 0.5]) {
+    const fx = handX + Math.cos(fa) * w * 0.09;
+    const fy = handY + Math.sin(fa) * w * 0.09 + w * 0.02;
+    ctx.beginPath();
+    ctx.ellipse(fx, fy, w * 0.025, w * 0.045, fa, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.restore();
 }
@@ -938,21 +1230,109 @@ function drawOffscreenIndicator(ctx, camera, level, player, elapsed) {
   ctx.restore();
 }
 
+/**
+ * The mother cat's home: an open cardboard box (fitting for a stray cat
+ * sheltering in a city alley) instead of a built structure — a body with
+ * a corrugated top rim, a back flap standing up, two side flaps folded
+ * outward, a front flap folded down, a packing-tape seam, and a hand-drawn
+ * paw-print "label" instead of a shipping stamp.
+ */
 function drawDen(ctx, camera, den, delivered, total) {
   const x = sx(camera, den.x);
   if (x + den.width < 0 || x > camera.width) return;
-  drawGroundShadow(ctx, x + den.width * 0.5, den.y + den.height, den.width * 0.55, 12);
-  ctx.fillStyle = litLinear(ctx, x, den.y, x + den.width, den.y, '#5c3d20', 0.16, -0.16);
-  ctx.fillRect(x, den.y, den.width, den.height);
-  ctx.fillStyle = '#3d2712';
+  const bw = den.width;
+  const bh = den.height;
+  const cardboard = '#c19a63';
+  const dark = shade(cardboard, -0.22);
+
+  drawGroundShadow(ctx, x + bw * 0.5, den.y + bh, bw * 0.55, 12);
+
+  const flapH = bh * 0.3;
+  const boxTop = den.y + flapH;
+
+  // back flap, standing up behind the open box
+  ctx.fillStyle = litLinear(ctx, x + bw * 0.3, 0, x + bw * 0.7, 0, dark, 0.14, -0.1);
   ctx.beginPath();
-  ctx.moveTo(x - 10, den.y);
-  ctx.lineTo(x + den.width / 2, den.y - 40);
-  ctx.lineTo(x + den.width + 10, den.y);
+  ctx.moveTo(x + bw * 0.28, boxTop);
+  ctx.lineTo(x + bw * 0.38, den.y - flapH * 0.5);
+  ctx.lineTo(x + bw * 0.62, den.y - flapH * 0.5);
+  ctx.lineTo(x + bw * 0.72, boxTop);
   ctx.closePath();
   ctx.fill();
+
+  // left + right flaps, folded outward
+  ctx.fillStyle = litLinear(ctx, x - 24, 0, x, 0, dark, 0.16, -0.12);
+  ctx.beginPath();
+  ctx.moveTo(x + 2, boxTop);
+  ctx.lineTo(x - 26, den.y + flapH * 0.15);
+  ctx.lineTo(x - 10, boxTop + flapH * 0.3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = litLinear(ctx, x + bw, 0, x + bw + 24, 0, dark, 0.16, -0.12);
+  ctx.beginPath();
+  ctx.moveTo(x + bw - 2, boxTop);
+  ctx.lineTo(x + bw + 26, den.y + flapH * 0.15);
+  ctx.lineTo(x + bw + 10, boxTop + flapH * 0.3);
+  ctx.closePath();
+  ctx.fill();
+
+  // box body (front face)
+  ctx.fillStyle = litLinear(ctx, x, boxTop, x + bw, boxTop, cardboard, 0.14, -0.16);
+  ctx.fillRect(x, boxTop, bw, bh - flapH);
+
+  // corrugated ridge marks along the top rim
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+  ctx.lineWidth = 1;
+  for (let i = 4; i < bw; i += 10) {
+    ctx.beginPath();
+    ctx.moveTo(x + i, boxTop);
+    ctx.lineTo(x + i + 5, boxTop + 4);
+    ctx.stroke();
+  }
+
+  // dark interior sliver, looking down into the open box
+  ctx.fillStyle = '#241a10';
+  ctx.beginPath();
+  ctx.moveTo(x + 8, boxTop);
+  ctx.lineTo(x + bw - 8, boxTop);
+  ctx.lineTo(x + bw - 16, boxTop + flapH * 0.4);
+  ctx.lineTo(x + 16, boxTop + flapH * 0.4);
+  ctx.closePath();
+  ctx.fill();
+
+  // front flap, folded down over the top of the front face
+  ctx.fillStyle = litLinear(ctx, x + bw * 0.22, boxTop, x + bw * 0.78, boxTop, cardboard, 0.22, -0.08);
+  ctx.beginPath();
+  ctx.moveTo(x + bw * 0.16, boxTop);
+  ctx.lineTo(x + bw * 0.84, boxTop);
+  ctx.lineTo(x + bw * 0.7, boxTop + flapH * 0.9);
+  ctx.lineTo(x + bw * 0.3, boxTop + flapH * 0.9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // packing-tape seam down the front
+  ctx.fillStyle = 'rgba(230, 225, 205, 0.5)';
+  ctx.fillRect(x + bw / 2 - 6, boxTop + flapH * 0.9, 12, bh - flapH - flapH * 0.9);
+
+  // a hand-drawn paw print instead of a shipping label
+  ctx.fillStyle = 'rgba(80, 55, 30, 0.5)';
+  const pawX = x + bw * 0.72;
+  const pawY = boxTop + (bh - flapH) * 0.55;
+  ctx.beginPath();
+  ctx.ellipse(pawX, pawY, 5, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [dx, dy] of [[-6, -7], [-1, -9], [5, -7]]) {
+    ctx.beginPath();
+    ctx.ellipse(pawX + dx, pawY + dy, 2, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   const healed = delivered >= total;
-  drawCat(ctx, x + den.width / 2 - 16, den.y + den.height - 40, 32, 32, healed ? '#e0a35c' : '#b5804a', 'right', {
+  drawCat(ctx, x + bw / 2 - 16, den.y + bh - 40, 32, 32, healed ? '#e0a35c' : '#b5804a', 'right', {
     injured: !healed,
   });
 
@@ -960,7 +1340,7 @@ function drawDen(ctx, camera, den, delivered, total) {
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Mother Cat’s Home', x + den.width / 2, den.y - 52);
+  ctx.fillText('Mother Cat’s Home', x + bw / 2, den.y - flapH * 0.5 - 14);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 }
@@ -983,12 +1363,14 @@ export function draw(ctx, game) {
 
   ctx.clearRect(0, 0, camera.width, camera.height);
   drawZoneBackgrounds(ctx, camera);
-  drawHills(ctx, camera);
+  drawBuildings(ctx, camera);
   drawDecorations(ctx, camera);
+  drawHomeDenCityProps(ctx, camera);
   drawZoneLabels(ctx, camera);
 
   for (const s of level.solids) drawSolid(ctx, camera, s);
   for (const h of level.hazards) drawHazard(ctx, camera, h);
+  drawLilyPads(ctx, camera);
   drawDen(ctx, camera, level.den, level.delivered, level.totalKittens);
   for (const k of level.kittens) drawKitten(ctx, camera, k, elapsed, player);
   drawOffscreenIndicator(ctx, camera, level, player, elapsed);
@@ -1023,7 +1405,7 @@ export function draw(ctx, game) {
   const facingSign = player.facing === 'left' ? -1 : 1;
   player.carrying.forEach((id, i) => {
     const handX = visualX + visualW / 2 + facingSign * (visualW * 0.3 - i * 6) - jumpArc * facingSign * visualW * 0.05;
-    const handY = visualY + visualH * 0.52 - i * 5 - jumpArc * visualH * 0.4;
+    const handY = visualY + visualH * 0.52 - i * 5 - jumpArc * visualH * 0.65;
     drawCat(ctx, handX - 9, handY - 9, 18, 18, '#e0a35c', player.facing, { isKitten: true });
   });
   drawHuman(ctx, visualX, visualY, visualW, visualH, {
