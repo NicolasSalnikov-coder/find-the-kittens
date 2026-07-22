@@ -55,7 +55,7 @@ export function updateGame(game, input, dt) {
     const immune = player.isJumping && h.jumpable;
     if (!immune && rectsIntersect(afterRect, hazardRect(h))) {
       game.state = 'dead';
-      game.deathCause = h.id;
+      game.deathCause = h.label ?? h.id;
       break;
     }
   }

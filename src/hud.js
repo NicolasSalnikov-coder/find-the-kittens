@@ -22,7 +22,7 @@ export function updateHud(refs, game) {
   if (game.state === 'dead') {
     refs.overlay.classList.remove('hidden');
     refs.overlayTitle.textContent = 'The kittens are still lost...';
-    refs.overlaySubtitle.textContent = `Caught by the ${game.deathCause}. Press R to restart.`;
+    refs.overlaySubtitle.textContent = `Caught by ${game.deathCause}. Press R to restart.`;
   } else if (game.state === 'win') {
     refs.overlay.classList.remove('hidden');
     refs.overlayTitle.textContent = 'All kittens are safe!';

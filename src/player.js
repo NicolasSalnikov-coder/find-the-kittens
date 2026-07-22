@@ -1,13 +1,18 @@
 import { resolveAxisMovement, clamp } from './collision.js';
 
-export const PLAYER_WIDTH = 32;
-export const PLAYER_HEIGHT = 32;
+// Collision hitbox — kept smaller than the on-screen sprite (see
+// PLAYER_VISUAL_SIZE in render.js) so hit detection feels more forgiving
+// than the character's visual footprint would suggest.
+export const PLAYER_WIDTH = 22;
+export const PLAYER_HEIGHT = 22;
 export const BASE_SPEED = 220; // px/sec
-export const SPEED_PENALTY_PER_KITTEN = 40; // px/sec lost per carried kitten
+export const SPEED_PENALTY_PER_KITTEN = 30; // px/sec lost per carried kitten
 export const MIN_SPEED_FACTOR = 0.35; // never slower than this fraction of base speed
 export const PENALTY_HAZARD_SPEED_FACTOR = 0.5; // extra slow while standing in a penalty hazard (e.g. puddle)
 export const JUMP_DURATION = 0.5; // seconds a jump keeps jumpable-hazard immunity active
 export const PICKUP_ANIM_DURATION = 0.4; // seconds the kneel-and-grab animation plays for
+export const WALK_STRIDE = 0.12; // walk-cycle radians advanced per pixel actually traveled
+export const WALK_BLEND_RATE = 8; // how fast the walk-pose blend ramps in/out (per second)
 
 /**
  * Pure function: effective movement speed given how many kittens are being
@@ -31,6 +36,8 @@ export function createPlayer(startX, startY) {
     jumpTimer: 0,
     facing: 'down',
     pickupAnim: 0, // counts down from PICKUP_ANIM_DURATION after a pickup; drives the kneel pose
+    walkCycle: 0, // radians; advances with distance traveled, drives the leg/arm swing
+    walkAmount: 0, // 0..1 blend, ramps up while actually moving and back down when stopped/blocked
   };
 }
 
@@ -68,9 +75,22 @@ export function updatePlayer(player, input, dt, level, inPenaltyHazard) {
   const dx = vx * speed * dt;
   const dy = vy * speed * dt;
 
+  const prevX = player.x;
+  const prevY = player.y;
   const resolved = resolveAxisMovement(playerRect(player), dx, dy, level.solids);
   player.x = clamp(resolved.x, 0, level.worldWidth - player.width);
   player.y = clamp(resolved.y, 0, level.worldHeight - player.height);
+
+  // Walk animation is driven by actual distance traveled (not held input),
+  // so it naturally matches the current speed (including the carry-speed
+  // penalty) and stops if the player is blocked by a wall.
+  const movedDist = Math.hypot(player.x - prevX, player.y - prevY);
+  if (movedDist > 0.01) {
+    player.walkCycle += movedDist * WALK_STRIDE;
+    player.walkAmount = Math.min(1, player.walkAmount + dt * WALK_BLEND_RATE);
+  } else {
+    player.walkAmount = Math.max(0, player.walkAmount - dt * WALK_BLEND_RATE);
+  }
 
   if (input.justPressed('space') && !player.isJumping) {
     player.isJumping = true;

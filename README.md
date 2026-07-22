@@ -28,7 +28,7 @@ also works, since the whole game is plain static files.
 |---|---|
 | `W` / `A` / `S` / `D` or Arrow keys | Move |
 | `E` | Pick up a kitten you're standing next to; deliver all carried kittens when standing at the mother's den |
-| `Space` | Jump — briefly lets you pass through the lunging alligator hazard on the bridge |
+| `Space` | Jump — briefly lets you leap over the dogs, rats, and lunging alligators |
 | `R` | Restart (shown after you die or win) |
 
 ## How to play
@@ -42,22 +42,26 @@ also works, since the whole game is plain static files.
    slows you down a bit more.
 4. Get all three kittens to the den at the far end and press `E` to deliver
    them and win.
-5. Touching a lethal hazard (the dog, the rats, the flood water, or the
+5. Touching a lethal hazard (a dog, the rats, the flood water, or an
    alligator without jumping) restarts the whole run — kittens you were
-   carrying are lost and have to be found again.
+   carrying are lost and have to be found again. Dogs, rats, and alligators
+   are all jumpable with `Space`; the flood water isn't.
 
 ## World layout
 
-The world is one long horizontal map, in order:
+The world is one long horizontal map, in order. Each kitten's exact hiding
+spot is randomized within its zone on every run/restart, so it's never in
+the same place twice.
 
-1. **Meadow** — open grass with trees to walk around and a patrolling dog
-   (lethal on contact). First kitten hides here.
-2. **Tunnel** — a wide, dark corridor with debris to squeeze past, fast
-   patrolling rats (lethal), and a puddle (non-lethal, but slows you while
-   you're standing in it). Second kitten is here.
-3. **Flooded Bridge** — a narrow walkway with lethal water on both sides and
-   a lunging alligator patrolling the walkway (lethal, but jumpable with
-   `Space`). Third kitten is here.
+1. **Meadow** — open grass with trees to walk around and two patrolling
+   dogs at different heights (lethal on contact, jumpable). First kitten
+   hides somewhere in here.
+2. **Tunnel** — a wide, dark corridor with debris to squeeze past, two fast
+   packs of patrolling rats (lethal, jumpable), and a puddle (non-lethal,
+   but slows you while you're standing in it). Second kitten is here.
+3. **Flooded Bridge** — a walkway with room to maneuver, lethal water on
+   both sides, and two lunging alligators patrolling it from opposite ends
+   (lethal, but jumpable with `Space`). Third kitten is here.
 4. **Home Den** — reach it carrying all three kittens and press `E` to win.
 
 ## Project structure
